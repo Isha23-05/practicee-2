@@ -1,0 +1,76 @@
+CREATE TABLE StudentEnrollments (
+    enrollment_id INT PRIMARY KEY AUTO_INCREMENT,
+    student_name VARCHAR(100),
+    course_id VARCHAR(10),
+    enrollment_date DATE,
+    CONSTRAINT uq_student_course UNIQUE (student_name, course_id)
+);
+-- Start a transaction
+BEGIN;
+-- User 1 tries to enroll 'Ashish' in 'CSE101'
+INSERT INTO StudentEnrollments (student_name, course_id, enrollment_date)
+VALUES ('Ashish', 'CSE101', '2024-07-01');
+-- At this point, the database places a lock on the unique index for this value.
+-- The record is not yet committed.
+-- Now, simulate a pause.
+-- ...
+-- User 1 commits the transaction.
+COMMIT;
+-- Start a transaction
+BEGIN;
+-- User 2 tries to enroll the same student in the same course.
+INSERT INTO StudentEnrollments (student_name, course_id, enrollment_date)
+VALUES ('Ashish', 'CSE101', '2024-07-01');
+-- This will result in an error:
+-- "ERROR: duplicate key value violates unique constraint 'uq_student_course'"
+-- The database's locking and unique constraint mechanism prevents the duplicate entry.
+-- The transaction for User 2 is automatically rolled back.
+ROLLBACK;
+-- Step 1: Start a transaction.
+BEGIN;
+-- Step 2: Lock the row for 'Ashish' in 'CSE101' for an exclusive update.
+SELECT * FROM StudentEnrollments
+WHERE student_name = 'Ashish' AND course_id = 'CSE101'
+FOR UPDATE;
+-- At this point, the row is locked. The transaction is still open.
+-- Any other user trying to SELECT FOR UPDATE or UPDATE this same row will be blocked.
+-- Now, User A can perform other actions on this record, for example, an update.
+-- ...
+-- After completing the operations, User A commits.
+COMMIT;
+-- Step 1: Start a transaction.
+BEGIN;
+-- Step 2: User B tries to update the same row.
+UPDATE StudentEnrollments
+SET enrollment_date = '2024-07-02'
+WHERE student_name = 'Ashish' AND course_id = 'CSE101';
+-- This statement will be BLOCKED and will WAIT until User A's transaction is committed or rolled back.
+-- Once User A commits, User B's update will proceed.
+-- To release the lock, User B can either commit or rollback.
+ROLLBACK;
+-- Start a transaction
+BEGIN;
+-- Lock the row and read its data.
+SELECT * FROM StudentEnrollments
+WHERE student_name = 'Ashish' AND course_id = 'CSE101'
+FOR UPDATE;
+-- Update the enrollment date.
+UPDATE StudentEnrollments
+SET enrollment_date = '2024-07-02'
+WHERE student_name = 'Ashish' AND course_id = 'CSE101';
+-- Commit the changes and release the lock.
+COMMIT;
+-- Start a transaction
+BEGIN;
+-- Try to update the same row.
+UPDATE StudentEnrollments
+SET enrollment_date = '2024-07-03'
+WHERE student_name = 'Ashish' AND course_id = 'CSE101';
+-- This statement will be blocked. It waits for User 1's commit.
+-- After User 1 commits, User 2's update will acquire the lock and proceed.
+COMMIT;
+
+
+
+
+
